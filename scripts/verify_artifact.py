@@ -93,7 +93,7 @@ def ios(path):
                     or not entitlement_allowed(actual, entitlements)):
                 raise ValueError('signed entitlements exceed the distribution profile')
             cert_prefix = output / ('signer-' + str(index))
-            tool(['codesign', '-d', '--extract-certificates', str(cert_prefix), str(bundle)])
+            tool(['codesign', '-d', '--extract-certificates=' + str(cert_prefix), str(bundle)])
             certificate = Path(str(cert_prefix) + '0').read_bytes()
             if certificate not in profile.get('DeveloperCertificates', []):
                 raise ValueError('IPA signer is not authorized by its provisioning profile')
@@ -111,6 +111,9 @@ def entitlement_allowed(actual, allowed):
         return isinstance(allowed, dict) and all(k in allowed and entitlement_allowed(v, allowed[k])
                                                  for k, v in actual.items())
     if isinstance(actual, list):
+        # Apple profiles may grant array-valued entitlements with a scalar wildcard.
+        if isinstance(allowed, str):
+            return all(isinstance(v, str) and fnmatchcase(v, allowed) for v in actual)
         return isinstance(allowed, list) and all(any(entitlement_allowed(v, grant) for grant in allowed)
                                                 for v in actual)
     if isinstance(actual, str) and isinstance(allowed, str):

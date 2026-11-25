@@ -7,7 +7,7 @@ import zipfile
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from verify_artifact import android, ios
+from verify_artifact import android, ios, entitlement_allowed
 
 
 MANIFEST = b'''<manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -60,6 +60,37 @@ class ArtifactTests(unittest.TestCase):
             with patch('verify_artifact.sys.platform', 'darwin'), patch('verify_artifact.tool', side_effect=native_tool):
                 with self.assertRaises(ValueError):
                     ios(path)
+
+    def test_scalar_profile_wildcard_authorizes_only_matching_string_array_values(self):
+        self.assertTrue(entitlement_allowed(['applinks:gaitco.com'], '*'))
+        self.assertTrue(entitlement_allowed(['applinks:gaitco.com'], 'applinks:*'))
+        self.assertFalse(entitlement_allowed(['applinks:other.com'], 'applinks:gaitco.com'))
+        self.assertFalse(entitlement_allowed([True], '*'))
+
+    def test_valid_ios_profile_extracts_certificate_with_equals_syntax(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'app.ipa'
+            with zipfile.ZipFile(path, 'w') as archive:
+                archive.writestr('Payload/Test.app/Info.plist', plistlib.dumps(dict(
+                    CFBundleIdentifier='com.test.app', CFBundleShortVersionString='1.2.0', CFBundleVersion='42')))
+                archive.writestr('Payload/Test.app/embedded.mobileprovision', b'profile')
+            grants = {'get-task-allow': False, 'application-identifier': 'TEAM.com.test.app',
+                      'com.apple.developer.associated-domains': '*'}
+            profile = dict(Entitlements=grants, ApplicationIdentifierPrefix=['TEAM'],
+                           DeveloperCertificates=[b'certificate'], ExpirationDate=datetime.utcnow() + timedelta(days=30))
+
+            def native_tool(argv):
+                if argv[0] == 'security':
+                    return plistlib.dumps(profile)
+                if '--entitlements' in argv:
+                    return plistlib.dumps(dict(grants, **{'com.apple.developer.associated-domains': ['applinks:gaitco.com']}))
+                for arg in argv:
+                    if arg.startswith('--extract-certificates='):
+                        Path(arg.split('=', 1)[1] + '0').write_bytes(b'certificate')
+                return b''
+
+            with patch('verify_artifact.sys.platform', 'darwin'), patch('verify_artifact.tool', side_effect=native_tool):
+                self.assertTrue(ios(path)['signature_valid'])
 
 
 if __name__ == '__main__':
