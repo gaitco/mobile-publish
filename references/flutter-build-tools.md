@@ -10,6 +10,8 @@ Resolve the existing project pin and exact release revision, then verify
 `flutter --version --machine`, `command -v flutter` and `command -v dart` through the
 same wrapper that launches Shorebird. Prepend the selected SDK's `bin` to `PATH` for
 the entire operation. Shorebird's subprocesses and restoration `pub get` inherit it.
+An inherited `FLUTTER_ROOT` must also match the resolved SDK; the helper normalizes
+both variables for execution and snapshot compilation.
 Preserve the runtime, compiler/engine revision, signing, defines and build flags.
 Do not select the default SDK merely because its `flutter` is first on the machine.
 
@@ -53,7 +55,8 @@ preflight checks verify the repaired source and snapshot before building.
 Project wrappers should launch the build through the helper's `--run COMMAND ...`
 mode. It holds a shared maintenance lock for the whole command; `--repair` needs its
 exclusive counterpart, so cooperating builds and repairs cannot race. It also pins
-the SDK's `bin` for child commands and preserves the command's exit status. This lock
+the SDK's `bin` and `FLUTTER_ROOT` for child commands and preserves the command's exit
+status. This lock
 does not control arbitrary raw SDK invocations: coordinate those separately and do
 not bypass the wrappers during maintenance. The process scan is an additional check,
 not a claim that every unrelated command on the machine can be locked.

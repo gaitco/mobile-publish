@@ -193,6 +193,26 @@ class RepairTests(unittest.TestCase):
         with patch.object(self.module.subprocess, 'check_output', return_value=rows):
             self.assertEqual(self.module.active_sdk_processes(self.sdk), [123, 456])
 
+    def test_snapshot_compiler_overrides_an_inherited_wrong_sdk(self):
+        config = self.sdk / 'packages/flutter_tools/.dart_tool/package_config.json'
+        config.parent.mkdir(parents=True)
+        config.write_text('{}')
+        dart = self.sdk / 'bin/cache/dart-sdk/bin/dart'
+        dart.parent.mkdir(parents=True)
+        dart.write_text('#!' + sys.executable + '\n' + '''import os,sys
+from pathlib import Path
+sdk = Path(__file__).resolve().parents[4]
+assert os.environ.get('FLUTTER_ROOT') == str(sdk)
+assert os.environ['PATH'].split(os.pathsep)[0] == str(sdk / 'bin')
+output = next(arg.split('=',1)[1] for arg in sys.argv if arg.startswith('--snapshot='))
+Path(output).write_bytes(b'compiled-with-pinned-sdk')
+''')
+        dart.chmod(0o755)
+        output = self.root / 'tool.snapshot'
+        with patch.dict(os.environ, FLUTTER_ROOT='/wrong-sdk', PATH='/wrong-sdk/bin:/usr/bin:/bin'):
+            self.module.compile_snapshot(self.sdk, output)
+        self.assertEqual(output.read_bytes(), b'compiled-with-pinned-sdk')
+
 
 if __name__ == '__main__':
     unittest.main()

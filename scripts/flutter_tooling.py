@@ -113,7 +113,8 @@ def run_sdk(sdk, command):
     with sdk_lock(sdk, exclusive=False):
         if inspect_sdk(sdk)['status'] != 'repaired':
             raise ValueError('Known unsafe font-subset tooling; explicit repair is required before building')
-        env = dict(os.environ, PATH=str(sdk / 'bin') + os.pathsep + os.environ.get('PATH', ''))
+        env = dict(os.environ, FLUTTER_ROOT=str(sdk),
+                   PATH=str(sdk / 'bin') + os.pathsep + os.environ.get('PATH', ''))
         return subprocess.run(command, env=env).returncode
 
 
@@ -149,6 +150,7 @@ def atomic_write(path, data, mode=0o600):
 
 
 def compile_snapshot(sdk, output):
+    sdk = Path(sdk).resolve()
     tools = sdk / 'packages/flutter_tools'
     config = tools / '.dart_tool/package_config.json'
     dart = sdk / 'bin/cache/dart-sdk/bin/dart'
@@ -158,7 +160,9 @@ def compile_snapshot(sdk, output):
         str(dart), '--verbosity=error', '--snapshot=' + str(output),
         '--snapshot-kind=app-jit', '--packages=' + str(config), '--no-enable-mirrors',
         str(tools / 'bin/flutter_tools.dart'), '--version', '--machine',
-    ], cwd=sdk, stdin=subprocess.DEVNULL, capture_output=True, timeout=180)
+    ], cwd=sdk, stdin=subprocess.DEVNULL, capture_output=True, timeout=180,
+        env=dict(os.environ, FLUTTER_ROOT=str(sdk),
+                 PATH=str(sdk / 'bin') + os.pathsep + os.environ.get('PATH', '')))
     if result.returncode or not output.is_file():
         raise RuntimeError('Flutter tool snapshot rebuild failed; original source/snapshot restored')
 
