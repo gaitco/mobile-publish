@@ -12,6 +12,11 @@ Read `mobile-publish.config.json` in the app module, existing release scripts/CI
 records before choosing a builder. Keep the app's existing runtime and store identities.
 See [project policy](references/project-policy.md) and [team access](references/team-publishing.md).
 
+For a pinned Flutter mismatch or a macOS build stuck at `font-subset`, read
+[Flutter build tools](references/flutter-build-tools.md) before another long build.
+It covers SDK inheritance, the known output-pipe deadlock, and an explicit, guarded
+host-tool repair; it does not authorize SDK upgrades or alter OTA compatibility rules.
+
 | App/request | Build and delivery path |
 |---|---|
 | App without Shorebird; store upload | Clean `flutter build`, inspect signed artifacts, upload to the requested stores. Do not initialize Shorebird. |

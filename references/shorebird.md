@@ -26,6 +26,12 @@ shorebird patches list --release-version "$IOS_RELEASE" --json
 Match the original release's flavor, entrypoint, Dart defines, target architectures,
 obfuscation/symbol settings, export options, signing and SDK. Restore any required
 dependencies/configuration before building. Keep central credentials out of logs and Git.
+
+Resolve that SDK's root before invoking Shorebird and prepend its `bin` to `PATH` for
+the whole command, including subprocesses and restoration `pub get`. A wrapper that
+executes one absolute `flutter` binary does not fix the surrounding `PATH`. If the
+selected Flutter tools contain the known font-subset pipe deadlock, follow
+[the checked host-tool repair](flutter-build-tools.md) before cleaning/building.
 CI uses its protected Shorebird authentication (normally `SHOREBIRD_TOKEN`), not a token
 checked into the project or passed as a literal argument.
 
