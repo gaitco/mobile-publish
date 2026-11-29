@@ -7,6 +7,10 @@ also uses the coordinator, not arbitrary APK uploads.
 
 ## Project integration
 
+Prefer the shared [Firebase app binding](firebase-integration.md) for company apps:
+`mobile-publish.firebase.json` supplies real inspect/verify/repair adapters automatically.
+Existing build/QA/store decisions stay in the release profile.
+
 Extend the existing `mobile-publish.release.json` with `crashlytics` and, for OTA,
 `ota`. These are reviewed project tools, like existing store status/signature/QA
 adapters. They must perform real authorized queries and tests, not echo a success
@@ -58,7 +62,9 @@ backlog, not just recent events. Missing access/reporting/symbols/history is not
 an empty successful query.
 
 The verifier receives that same request plus `crashlytics` (the inspected report).
-It returns `source`, `nonce`, and `results`, exactly one per platform/issue pair:
+It returns `source`, `nonce`, `candidate_instrumentation_verified` and `results`,
+exactly one per platform/issue pair. Candidate instrumentation must be proven by real
+startup/collection/error-hook regression checks; dependency presence alone is insufficient:
 
 ```json
 {

@@ -56,7 +56,7 @@ if action=='crash_verify':
    results.append(dict(platform=platform,issue_id=issue['id'],
     disposition='fixed' if pathlib.Path('fixed.dart').exists() else 'unresolved',
     root_cause_ref='cause-1',evidence_ref='test-1',tests_passed=True))
- print(json.dumps(dict(source=request['source'],nonce=request['nonce'],results=results)));sys.exit()
+ print(json.dumps(dict(source=request['source'],nonce=request['nonce'],results=results,candidate_instrumentation_verified=True)));sys.exit()
 if action=='repair':
 
  if not os.environ.get('UNFIXABLE_REPAIR'):pathlib.Path('fixed.dart').write_text('fixed and tested')

@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 
+from firebase_binding import merge_binding, source_hashes, source_inputs
 from prepared_release import digest
 from publish_policy import load_policy, unique_keys
 
@@ -31,13 +32,13 @@ def discover(start):
 def read_profile(app):
     path = app / PROFILE
     if not path.exists():
-        return {}
+        return merge_binding(app, {})
     data = json.loads(path.read_text(), object_pairs_hook=unique_keys)
     allowed = {'schema_version', 'environment', 'identities', 'sdk', 'flavor', 'target',
                'defines_files', 'build', 'artifacts', 'stores', 'qa', 'crashlytics', 'ota'}
     if not isinstance(data, dict) or data.get('schema_version') != 1 or set(data) - allowed:
         raise ValueError('invalid release profile schema; no credentials or shell expressions')
-    return data
+    return merge_binding(app, data)
 
 
 def project_file(app, name):
@@ -95,11 +96,13 @@ def source_snapshot(app, extra):
                             capture_output=True, check=True)
     files = set(result.stdout.decode().split('\0')) - {''}
     files.update(extra)
-    hashes = []
-    for name in sorted(files):
+    files.update(source_inputs(app))
+    native_hashes = source_hashes(app)
+    hashes = dict(native_hashes)
+    for name in sorted(files - native_hashes.keys()):
         path = project_file(app, name)
-        hashes.append((name, digest(path) if path.is_file() else 'missing'))
-    return hashlib.sha256(json.dumps(hashes).encode()).hexdigest()
+        hashes[name] = digest(path) if path.is_file() else 'missing'
+    return hashlib.sha256(json.dumps(sorted(hashes.items())).encode()).hexdigest()
 
 
 def resolve(start, store='all', operation='store_upload', environment=None,

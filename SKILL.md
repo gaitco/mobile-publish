@@ -16,7 +16,10 @@ Apply it to custom CI, resumed uploads and the store release following a second 
 The bundled publishing coordinator enforces these checks and second-patch rollover
 through reviewed live-query, remediation and OTA adapters. Configure the required
 [executable gates](references/runtime-gates.md) in the existing release profile; missing
-adapters block publication. Never replace an adapter with a fabricated success report.
+adapters block publication. Company apps can use the shared
+[Firebase binding and executable repair](references/firebase-integration.md) without
+copying credentials or repeating per-project commands. The sidecar is merged automatically.
+Never replace an adapter with a fabricated success report.
 Use the coordinator for actual store and production OTA transfers; commands in store
 references are transport implementations for reviewed adapters, not alternate gate-free
 publishing paths.

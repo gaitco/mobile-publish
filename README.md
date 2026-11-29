@@ -21,7 +21,9 @@ Every publication requires [live Crashlytics review and verified fixes](referenc
 for relevant outstanding Android/iOS issues. Missing coverage or unresolved issues blocks
 publication. The standalone coordinator enforces this with required reviewed live-query/verification
 adapters, and automatically runs the second-patch store release. Missing adapters block
-publication; see [configuration and recovery](references/runtime-gates.md).
+publication; see [configuration and recovery](references/runtime-gates.md). Company apps
+can bind the shared [live Firebase adapters and scoped repair](references/firebase-integration.md)
+with one credential-free sidecar per application, without rewriting their release workflows.
 
 Shorebird publishing pauses above 400 estimated active devices by default so the user can
 review shared quota and choose whether to continue. This threshold is configurable per

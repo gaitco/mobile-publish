@@ -1,6 +1,5 @@
 """Two-platform OTA publication and durable automatic second-patch store rollover."""
 import json
-import os
 from pathlib import Path
 import re
 import secrets
@@ -9,24 +8,9 @@ from crashlytics_gate import current, preflight
 from project_tools import command, evidence, execute
 from publish_readiness import app_id_from_config
 from release_request import read_profile, resolve
-from release_run import application_lock, application_root, private_directory, state_root
+from release_run import application_lock, application_root, private_directory, state_root, write_private_json as save
 
 PLATFORMS = ('android', 'ios')
-
-
-def save(path, state):
-    temporary = path.with_suffix('.tmp')
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(descriptor, 'w') as output:
-        json.dump(state, output)
-        output.flush()
-        os.fsync(output.fileno())
-    temporary.replace(path)
-    descriptor = os.open(path.parent, os.O_RDONLY)
-    try:
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
 
 
 def validate(profile, request):

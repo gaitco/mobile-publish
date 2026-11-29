@@ -20,6 +20,9 @@ set -uo pipefail
 # locking, immutable evidence, verification and all store uploads.
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 RESOLVED_APP=$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from release_request import discover; print(discover(sys.argv[2]))' "$SCRIPT_DIR" "$PWD") || exit 1
+if [ "$#" -eq 1 ] && [ "$1" = --check-crashlytics ]; then
+  exec python3 "$SCRIPT_DIR/firebase_adapter.py" check --app "$RESOLVED_APP"
+fi
 if [ -f "$RESOLVED_APP/mobile-publish.release.json" ]; then
   exec python3 "$SCRIPT_DIR/release_coordinator.py" --app "$RESOLVED_APP" "$@"
 fi

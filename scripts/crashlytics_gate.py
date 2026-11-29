@@ -70,7 +70,8 @@ def inspect(config, data, request, nonce, started):
 
 def verified(data, issues, request, nonce):
     if (not isinstance(data, dict) or data.get('source') != request['source']
-            or data.get('nonce') != nonce or not isinstance(data.get('results'), list)):
+            or data.get('nonce') != nonce or not isinstance(data.get('results'), list)
+            or data.get('candidate_instrumentation_verified') is not True):
         return False
     seen = set()
     for item in data['results']:

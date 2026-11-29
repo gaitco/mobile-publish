@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import shutil
 import time
+import tempfile
 import uuid
 import re
 
@@ -32,6 +33,26 @@ def application_root(request, root):
 def private_directory(path):
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     path.chmod(0o700)
+
+
+def write_private_json(path, data):
+    """Atomically persist credential-free publication state with restricted permissions."""
+    descriptor, name = tempfile.mkstemp(prefix='.' + path.name + '.', dir=path.parent)
+    temporary = Path(name)
+    try:
+        with os.fdopen(descriptor, 'w') as output:
+            json.dump(data, output, indent=2)
+            output.write('\n')
+            output.flush()
+            os.fsync(output.fileno())
+        temporary.replace(path)
+        descriptor = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 @contextmanager
@@ -119,19 +140,7 @@ class Journal:
         self.save()
 
     def save(self):
-        temporary = self.path / 'run.json.tmp'
-        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(descriptor, 'w') as output:
-            json.dump(self.data, output, indent=2)
-            output.write('\n')
-            output.flush()
-            os.fsync(output.fileno())
-        temporary.replace(self.path / 'run.json')
-        descriptor = os.open(self.path, os.O_RDONLY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
+        write_private_json(self.path / 'run.json', self.data)
 
     def transition(self, store, state, reference=None, elapsed=None):
         allowed = {'pending', 'querying', 'absent', 'transport', 'processing', 'accepted',

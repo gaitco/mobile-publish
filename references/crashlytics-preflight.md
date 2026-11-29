@@ -18,6 +18,10 @@ Otherwise use the existing authorized Firebase console or supported read-only AP
 Discover the current tool schema/help before calling it; do not invent a REST endpoint.
 Respect the user's browser preferences and use authorized access without exposing secrets.
 
+For shared executable adapters and automatic scoped repair, use
+[Firebase integration](firebase-integration.md). Preserve the API retention limit and
+report unknown older history explicitly; never claim completeness from a recent window alone.
+
 Cover both platforms, production versions still supported (including the exact OTA
 baselines), and fatal, nonfatal and Android ANR issues where reported. Start with the
 last 30 days and expand through the supported releases' lifetime for still-open issues;
