@@ -17,6 +17,10 @@ skill never grants another developer's account access or copies their credential
 
 ## Supported publishing paths
 
+Every publication requires [live Crashlytics review and verified fixes](references/crashlytics-preflight.md)
+for relevant outstanding Android/iOS issues. Missing coverage or unresolved issues blocks
+publication. This preflight is enforced by the agent workflow, not by the standalone CLI.
+
 Shorebird publishing pauses above 400 estimated active devices by default so the user can
 review shared quota and choose whether to continue. This threshold is configurable per
 project; it never deletes/migrates an app automatically. See [usage warnings](references/shorebird-usage.md).
@@ -30,7 +34,11 @@ project; it never deletes/migrates an app automatically. See [usage warnings](re
   before either patch is published. An incompatible or unchecked platform blocks both.
 
 Asking to upload to a market selects a store release, including for Shorebird apps.
-It does not implicitly request an OTA patch or install Shorebird in a standard app.
+Generic uploads for existing Shorebird apps prefer compatible patches. After the second
+production patch on either baseline, immediately follow with a new Android and iOS store
+release; see [rollover and recovery](references/shorebird.md#second-patch-rollover).
+Explicit patch-only instructions and publication holds take precedence. Standard apps
+never install Shorebird as part of publishing.
 
 ## Why
 

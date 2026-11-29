@@ -1,5 +1,10 @@
 # Reviewed release adapters
 
+Complete [Crashlytics preflight](crashlytics-preflight.md) before preparing and before
+resuming uploads. For a second-patch follow-up, link this store run to the durable
+[rollover record](shorebird.md#second-patch-rollover). These are agent-enforced checks;
+the coordinator does not fetch Firebase issues or count Shorebird patches.
+
 The runtime/store policy remains `mobile-publish.config.json`. A separate
 `mobile-publish.release.json` references the existing project build, QA and store
 tools; it contains no credentials. The agent inspects the existing lanes and CI,

@@ -46,6 +46,9 @@ resolve `latest`, a channel or `system` as an approved SDK version.
 
 `python3 scripts/release_request.py /path/to/app` is a read-only context report. It
 records source/input hashes, identities, version/build and file references, never define
-contents or credential values. Store upload is the default operation; OTA, review and
-runtime migration remain explicitly separate operations. The coordinator executes store
+contents or credential values. Explicit store requests use store uploads; generic
+Shorebird uploads follow the patch-first and second-patch rollover rules in
+`SKILL.md` and `shorebird.md`. OTA and
+follow-up store uploads are separate stages; review and runtime migration remain
+separately authorized operations. The coordinator executes store
 uploads only; use their dedicated runbooks for the other operations.

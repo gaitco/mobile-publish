@@ -72,11 +72,12 @@ baseline; do not blindly recreate Android or claim both platforms are ready.
 
 ## OTA patch: both platforms before either upload
 
-First apply the [population/quota decision gate](shorebird-usage.md). Recheck before the
+First complete the [Crashlytics preflight](crashlytics-preflight.md), then apply the [population/quota decision gate](shorebird-usage.md). Recheck before the
 first upload after both platforms pass. A usage acknowledgement never waives compatibility.
 
 An OTA patch changes an existing Shorebird release, not its store version/build number.
-Do not use `publish.sh`, `shorebird release` or any store upload command for this path.
+Use patch commands for the OTA stage. Store commands belong only to the separate
+follow-up stage required by the second-patch rollover below.
 
 1. Identify the intended Android and iOS baseline versions and original build inputs.
    Verify the changed source is the intended revision and keep it fixed through checks
@@ -96,7 +97,8 @@ Do not use `publish.sh`, `shorebird release` or any store upload command for thi
    affected functionality and whether the failure is confirmed or the path is unverified.
    Do not bypass warnings with `--allow-native-diffs` or `--allow-asset-diffs`. Do not ignore
    mismatched build flags. Explain when a new store release or a separately scoped compatible
-   patch is required; a patch request does not authorize that replacement.
+   patch is required. An explicit patch-only request does not authorize that replacement;
+   a generic upload can use its authorized store-release path.
 4. After a fix, repeat the affected checks and establish that **both** remain ready.
    Publish only the checked revision, exact versions, original flags and intended track.
    The track defaults to stable only when that matches the user's requested rollout.
@@ -111,3 +113,60 @@ CI must put both dry-run results behind a dependency gate before any publish job
 the same source revision and original build inputs. A green Android job cannot release
 while iOS is failing or pending. Hosted-runner billing problems do not waive either gate;
 run the required builds locally or report that publication is blocked.
+
+## Second-patch rollover
+
+Owner policy (2026-11-29): after publishing the second patch for an existing baseline,
+immediately build and upload a new store release for **both Android and iOS**. This is
+standing authorization for those store uploads in a mobile publishing task, not for
+review submission, production promotion, runtime migration or changing billing. An
+explicit patch-only request, store hold or narrower current instruction takes precedence:
+record the rollover as held, do not silently discard it or exceed that instruction.
+
+Before patching, query the actual complete Shorebird patch history for each exact app,
+flavor, platform, baseline and production track. Count distinct successfully published
+production patches; exclude dry runs, failed attempts and test-only patches. Do not use
+Git commit count, local invocation count or assume a numeric patch ID equals the count.
+A rollback does not erase a previously published patch. Platform histories can differ.
+If either platform has reached two published production patches, rollover is already due.
+First reconcile any partial two-platform patch delivery and complete only its missing
+platform after the usual gates; do not publish a third patch on the successful platform.
+Then resume/create the follow-up release before starting another patch. Missing or ambiguous
+history blocks a guessed patch-first decision.
+
+For baselines with fewer than two patches, follow all two-platform compatibility gates
+and publish/verify the intended patch on both. If the resulting count reaches two on
+**either** platform, start the follow-up store release in the same task. The first patch
+alone does not require a store release. A partial patch upload is reconciled/completed
+before the follow-up; never represent Android-only success as two-platform completion.
+
+When rollover is not explicitly held, before any OTA publication that would trigger it,
+verify both approved store destinations and access/signing prerequisites for the
+follow-up, and create a durable pending rollover record. If Android/iOS destinations or access are missing, stop before
+publishing that second patch and report the blocker; do not invent destinations from
+credentials. Preserve quota decisions for both operations; a patch acknowledgement
+alone does not waive a separate store-release warning.
+
+Use the existing private release journal/approved durable release record, keyed by app,
+environment and the exact Android/iOS baseline pair. Record source revision, verified
+patch history/IDs/tracks, pending/held status, intended next store version/builds,
+artifact/run identifiers and per-store outcomes. After a crash or partial upload, refresh
+remote history, reconcile/complete any missing patch platform first, then resume this
+pending follow-up. Never republish an accepted patch, start an additional patch cycle or
+repeat an accepted store upload. A second patch already published before this policy
+still makes rollover due; reconcile its existing follow-up first.
+
+Refresh Crashlytics preflight, choose a verified higher store version/build through the
+project's authoritative allocator, and use `shorebird release` plus the normal reviewed
+store coordinator for the new baseline and exact signed artifacts. Keep the checked fixes
+in the follow-up source; reverify any intervening changes. Both platforms must pass build,
+signing, artifact and QA checks before either store upload. Registration with Shorebird
+alone does not complete this stage. Confirm acceptance in Play and App Store Connect;
+processing, rejection or missing iOS access leaves the rollover pending with the precise
+blocker and any actual partial success. No new patch to evade a pending store release.
+
+Close the rollover only after both store uploads are verified accepted. Count patches
+from zero for each genuinely new baseline; old installations and their patch history
+remain intact. Store upload acceptance is not proof of public availability. Respect the
+project's supported baselines and release rollout; do not retire old releases, submit
+for review, promote tracks or enable mandatory updates just because artifacts uploaded.

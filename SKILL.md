@@ -5,6 +5,17 @@ description: Use for mobile store uploads with or without Shorebird, Shorebird O
 
 # Mobile publishing — standard builds and Shorebird
 
+## Mandatory Crashlytics preflight
+
+Before preparing or uploading any store release or OTA patch, read and complete
+[Crashlytics preflight](references/crashlytics-preflight.md) for the intended Android
+and iOS production apps. Inspect live Firebase issues, fix relevant outstanding problems
+and verify the fixes before publication. Missing access, incomplete coverage or an
+unresolved issue blocks publishing; a green build alone does not satisfy this gate.
+Apply it to custom CI, resumed uploads and the store release following a second patch.
+These are mandatory agent workflow checks; the bundled CLI does not query Crashlytics
+or enforce the patch-count rule itself. Complete them before invoking publishing commands.
+
 ## Choose the release path first
 
 For every mobile-upload request, including «ارفع» in an app context, use this skill first.
@@ -21,11 +32,18 @@ host-tool repair; it does not authorize SDK upgrades or alter OTA compatibility 
 |---|---|
 | App without Shorebird; store upload | Clean `flutter build`, inspect signed artifacts, upload to the requested stores. Do not initialize Shorebird. |
 | App with Shorebird; store upload/new version | Read [references/shorebird.md](references/shorebird.md), use `shorebird release`, inspect and upload its artifacts to the stores. Never rebuild them with plain Flutter. |
-| Explicit OTA/Shorebird patch request | Read [references/shorebird.md](references/shorebird.md), verify the exact existing Android **and** iOS releases, complete both dry runs and compatibility checks, then publish patches only when both pass. No store upload. |
+| Generic upload for a Shorebird app, with no explicit store-only intent | Prefer an OTA patch when both exact baselines pass compatibility and all gates. OTA-incompatible changes use the authorized store-release path; failed access, Crashlytics or quota gates remain blocking. Follow the second-patch rollover below. |
+| Explicit OTA/Shorebird patch request | Read [references/shorebird.md](references/shorebird.md), verify the exact existing Android **and** iOS releases, complete both dry runs and compatibility checks, then publish patches only when both pass. After the second patch, follow the rollover below. |
 
-«ارفع على الماركت» means a store release even when the app uses Shorebird. A Shorebird
-configuration alone is not permission to publish a patch. A patch request does not authorize
-a store release or migration. Preserve existing project-specific flavor, entrypoint,
+«ارفع على الماركت» means a store release even when the app uses Shorebird.
+For generic uploads on an existing Shorebird app, the owner's standing preference is
+compatible patches first. An explicit store request always selects a store release.
+The owner also authorizes Android and iOS store uploads immediately after the second
+patch of a baseline: read [second-patch rollover](references/shorebird.md#second-patch-rollover).
+This is the bounded exception to patch-only delivery; it never authorizes migration,
+review submission or production promotion. Explicit patch-only instructions or store
+publication holds override that default; report the follow-up release as held.
+Preserve existing project-specific flavor, entrypoint,
 defines, signing and pinned SDK choices; use its release workflow when the fallback below
 cannot represent them. If a configuration is declared but missing, restore it rather than
 silently building without Shorebird. Resolve genuinely ambiguous release/patch intent
@@ -84,7 +102,7 @@ Android/iOS use the project build tools with the same evidence rules and store r
 For «ارفع», perform preparation and upload autonomously within the approved request.
 The split is a verification boundary, not another user permission prompt. Preparation can
 register a Shorebird baseline remotely; neither it nor any build is a read-only check.
-Store uploads never imply review submission, production promotion, OTA or runtime migration.
+Store uploads never imply review submission, production promotion or runtime migration.
 Only store uploads run through this coordinator; the dedicated runbooks cover other operations.
 
 ## Fast repeatable releases
