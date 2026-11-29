@@ -1,7 +1,7 @@
 """Run reviewed project tools with immutable artifacts and exact store evidence.
 
-This is a store-upload coordinator. OTA/review/migration use their dedicated
-runbooks; no operation is silently converted into another.
+Store publication and explicit production OTA share readiness gates and a local lock.
+Second-patch rollover uses the same immutable store-artifact pipeline.
 """
 import argparse
 import json
@@ -12,40 +12,15 @@ import sys
 import tempfile
 import time
 
+from contextlib import nullcontext
+
+from project_tools import command, execute, evidence
+from crashlytics_gate import preflight
 from publish_policy import load_policy
 from publish_readiness import check_shorebird_access, check_usage
 from release_request import discover, project_file, read_profile, resolve
 from release_run import Journal, application_lock
 from store_status import normalize, transfer
-
-
-def command(argv, values):
-    if not isinstance(argv, list) or not argv or any(not isinstance(x, str) or not x for x in argv):
-        raise ValueError('reviewed project commands must be nonempty argv arrays')
-    try:
-        return [arg.format_map(values) for arg in argv]
-    except (KeyError, ValueError):
-        raise ValueError('unsupported command placeholder') from None
-
-
-def execute(argv, app, values, timeout=120):
-    try:
-        return subprocess.run(command(argv, values), cwd=app, stdin=subprocess.DEVNULL,
-                              capture_output=True, text=True, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        raise ValueError('project tool timed out; inspect status before retrying') from None
-    except OSError:
-        raise ValueError('required project tool is unavailable; use the approved local or CI environment') from None
-
-
-def evidence(argv, app, values):
-    result = execute(argv, app, values)
-    if result.returncode:
-        raise ValueError('evidence command failed; raw logs suppressed to protect credentials and signed URLs')
-    try:
-        return json.loads(result.stdout)
-    except ValueError:
-        raise ValueError('evidence command did not return one JSON object') from None
 
 
 def validate_profile(profile, request):
@@ -88,7 +63,12 @@ def summary(journal):
                           stores=journal.data['stores']), indent=2))
 
 
-def run(args):
+def run(args, lock_held=False):
+    if args.operation == 'ota_patch':
+        from ota_coordinator import run as ota_run
+        return ota_run(args)
+    if getattr(args, 'publish_patch', False) or getattr(args, 'patch_only', False):
+        raise ValueError('patch options require --operation ota_patch')
     request = resolve(args.app, args.store, args.operation, track=args.track)
     if request['operation'] != 'store_upload':
         raise ValueError('coordinator supports store_upload only; use the explicit operation runbook')
@@ -101,6 +81,7 @@ def run(args):
         print(json.dumps(request, indent=2))
         return 0
     if args.check_online:
+        preflight(app, profile, request, repair=False)
         readiness(app, request, args.acknowledge_usage_warning)
         with tempfile.TemporaryDirectory(prefix='mobile-publish-check-') as directory:
             path = Path(directory) / 'request.json'
@@ -115,11 +96,18 @@ def run(args):
                 states[store] = normalize(data, request, store)
             print(json.dumps(states, indent=2))
         return 0
-    with application_lock(request):
+    with (nullcontext() if lock_held else application_lock(request)):
         if args.close_prepared:
             summary(Journal.close_prepared(request, args.close_prepared))
             return 0
+        crash_proof = None
+        if not args.reconcile_run:
+            request, crash_proof = preflight(app, profile, request,
+                                            repair=not args.upload_prepared)
         journal = Journal.load(request, args.reconcile_run) if args.reconcile_run else Journal.open(request)
+        if crash_proof:
+            journal.data['crashlytics'] = crash_proof
+            journal.save()
         if args.reconcile_run:
             request = journal.data['request']
             if set(request['stores']) - set(profile['stores']):
@@ -209,6 +197,9 @@ def run(args):
                               artifact_sha256=journal.data['artifacts'][store]['sha256'])
 
                 def upload():
+                    _, proof = preflight(app, profile, request, repair=False)
+                    journal.data['crashlytics'] = proof
+                    journal.save()
                     journal.verify_artifacts()
                     if resolve(app, args.store, args.operation, track=args.track) != request:
                         raise ValueError('source/build inputs changed before upload')
@@ -247,10 +238,13 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--prepare', '--build', action='store_true')
     mode.add_argument('--upload-prepared', action='store_true')
+    mode.add_argument('--publish-patch', action='store_true')
     mode.add_argument('--check', action='store_true')
     mode.add_argument('--check-online', action='store_true')
     mode.add_argument('--close-prepared', metavar='RUN_ID')
     mode.add_argument('--reconcile-run', metavar='RUN_ID')
+    parser.add_argument('--patch-only', action='store_true', help='explicitly hold second-patch store rollover')
+    parser.add_argument('--acknowledge-rollover-usage-warning', action='store_true')
     parser.add_argument('--retry-corrected', action='store_true')
     parser.add_argument('--acknowledge-usage-warning', action='store_true')
     return run(parser.parse_args())

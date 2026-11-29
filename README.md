@@ -19,7 +19,9 @@ skill never grants another developer's account access or copies their credential
 
 Every publication requires [live Crashlytics review and verified fixes](references/crashlytics-preflight.md)
 for relevant outstanding Android/iOS issues. Missing coverage or unresolved issues blocks
-publication. This preflight is enforced by the agent workflow, not by the standalone CLI.
+publication. The standalone coordinator enforces this with required reviewed live-query/verification
+adapters, and automatically runs the second-patch store release. Missing adapters block
+publication; see [configuration and recovery](references/runtime-gates.md).
 
 Shorebird publishing pauses above 400 estimated active devices by default so the user can
 review shared quota and choose whether to continue. This threshold is configurable per
@@ -139,7 +141,7 @@ bash "$MOBILE_PUBLISH_SKILL_DIR/scripts/publish.sh" --store play --upload-prepar
 | `references/appgallery-countries.txt` | The 198 country codes AppGallery actually accepts |
 | `scripts/agc.py` | AppGallery Connect publishing CLI — python3 + curl + openssl, no gems or plugins |
 | `scripts/publish.sh` | Store-agnostic entry point |
-| `scripts/release-all.sh` | Batch uploads driven by `scripts/apps.tsv` |
+| `scripts/release-all.sh` | Guarded batch store publication for reviewed app-module paths in `scripts/apps.tsv` |
 
 ## A sample of the traps it encodes
 

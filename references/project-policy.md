@@ -51,4 +51,5 @@ Shorebird uploads follow the patch-first and second-patch rollover rules in
 `SKILL.md` and `shorebird.md`. OTA and
 follow-up store uploads are separate stages; review and runtime migration remain
 separately authorized operations. The coordinator executes store
-uploads only; use their dedicated runbooks for the other operations.
+uploads and explicit production OTA with automatic second-patch store rollover; see
+[executable gates](runtime-gates.md). Other operations keep their dedicated runbooks.

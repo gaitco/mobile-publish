@@ -34,7 +34,7 @@ def read_profile(app):
         return {}
     data = json.loads(path.read_text(), object_pairs_hook=unique_keys)
     allowed = {'schema_version', 'environment', 'identities', 'sdk', 'flavor', 'target',
-               'defines_files', 'build', 'artifacts', 'stores', 'qa'}
+               'defines_files', 'build', 'artifacts', 'stores', 'qa', 'crashlytics', 'ota'}
     if not isinstance(data, dict) or data.get('schema_version') != 1 or set(data) - allowed:
         raise ValueError('invalid release profile schema; no credentials or shell expressions')
     return data

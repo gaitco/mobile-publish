@@ -386,9 +386,10 @@ afterwards without contacting customer service.
 (`jq '{deviceTypes,childType}'`) prints `null` for every field and looks exactly like data
 loss. Always `jq '.appInfo | ...'` before concluding a write failed or a value was wiped.
 
-Several apps: list them in `scripts/apps.tsv` as `<name>\t<package>\t<apk-path>` and run
-`scripts/release-all.sh`. It uploads only, never submits, and continues past a failing app
-so one stale build cannot block the rest.
+Several apps: list them in `scripts/apps.tsv` as `<name>\t<absolute-app-module>` and run
+`bash scripts/release-all.sh`. Each module needs a reviewed release profile and live
+Crashlytics adapters. The batch prepares/verifies/uploads through the coordinator, never
+submits, and continues past a failing app. Old arbitrary APK manifests are refused.
 
 ## Troubleshooting
 

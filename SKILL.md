@@ -13,8 +13,13 @@ and iOS production apps. Inspect live Firebase issues, fix relevant outstanding 
 and verify the fixes before publication. Missing access, incomplete coverage or an
 unresolved issue blocks publishing; a green build alone does not satisfy this gate.
 Apply it to custom CI, resumed uploads and the store release following a second patch.
-These are mandatory agent workflow checks; the bundled CLI does not query Crashlytics
-or enforce the patch-count rule itself. Complete them before invoking publishing commands.
+The bundled publishing coordinator enforces these checks and second-patch rollover
+through reviewed live-query, remediation and OTA adapters. Configure the required
+[executable gates](references/runtime-gates.md) in the existing release profile; missing
+adapters block publication. Never replace an adapter with a fabricated success report.
+Use the coordinator for actual store and production OTA transfers; commands in store
+references are transport implementations for reviewed adapters, not alternate gate-free
+publishing paths.
 
 ## Choose the release path first
 
@@ -103,7 +108,10 @@ For «ارفع», perform preparation and upload autonomously within the approve
 The split is a verification boundary, not another user permission prompt. Preparation can
 register a Shorebird baseline remotely; neither it nor any build is a read-only check.
 Store uploads never imply review submission, production promotion or runtime migration.
-Only store uploads run through this coordinator; the dedicated runbooks cover other operations.
+The coordinator handles store uploads and the explicit production OTA command
+`--operation ota_patch --publish-patch`, including automatic second-patch store rollover.
+Read [executable gates and recovery](references/runtime-gates.md) before using OTA.
+Review submission and runtime migration retain their dedicated runbooks.
 
 ## Fast repeatable releases
 

@@ -27,7 +27,7 @@ class CoordinatorTests(unittest.TestCase):
             dict(schema_version=1, runtime='flutter', stores=['play', 'asc'])))
         subprocess.run(['git', 'init', '-q', str(self.app)], check=True)
         adapter = self.app / 'adapter.py'
-        adapter.write_text('''import hashlib,json,os,pathlib,sys
+        adapter.write_text('''import hashlib,json,os,pathlib,sys,time
 action=sys.argv[1]
 log=pathlib.Path(os.environ['TEST_LOG'])
 with log.open('a') as f:f.write(action+'\\n')
@@ -39,6 +39,28 @@ if action=='build':
  (p/'app.ipa').write_bytes(b'ios signed')
  sys.exit()
 request=json.loads(pathlib.Path(sys.argv[2]).read_text())
+if action=='crashes':
+ apps={}
+ for platform,identity in request['firebase_apps'].items():
+  apps[platform]=dict(identity,complete=os.environ.get('INCOMPLETE_CRASH')!='1',
+   reporting=True,symbolicated=True,supported_versions_complete=True,
+   categories=['fatal','nonfatal','anr'] if platform=='android' else ['fatal','nonfatal'],
+   issues=[{'id':'issue-1','kind':'nonfatal'}] if (os.environ.get('OPEN_CRASH') or
+    (os.environ.get('CRASH_AFTER_PLAY') and pathlib.Path(os.environ['TEST_STATE']).exists())) else [])
+ print(json.dumps(dict(source='wrong' if os.environ.get('WRONG_CRASH_SOURCE') else request['source'],nonce=request['nonce'],
+  environment=request['environment'],checked_at=time.time()-3600 if os.environ.get('STALE_CRASH') else time.time(),apps=apps)));sys.exit()
+if action=='crash_verify':
+ results=[]
+ for platform,app in request['crashlytics']['apps'].items():
+  for issue in app['issues']:
+   results.append(dict(platform=platform,issue_id=issue['id'],
+    disposition='fixed' if pathlib.Path('fixed.dart').exists() else 'unresolved',
+    root_cause_ref='cause-1',evidence_ref='test-1',tests_passed=True))
+ print(json.dumps(dict(source=request['source'],nonce=request['nonce'],results=results)));sys.exit()
+if action=='repair':
+
+ if not os.environ.get('UNFIXABLE_REPAIR'):pathlib.Path('fixed.dart').write_text('fixed and tested')
+ sys.exit()
 remote=pathlib.Path(os.environ['TEST_STATE'])
 states=json.loads(remote.read_text()) if remote.exists() else {}
 if action=='qa':
@@ -79,6 +101,11 @@ if action=='upload':
                 upload=command + ['upload', '{request}', store, '{artifact}'],
                 verify=command + ['verify', '{request}', store, '{artifact}'],
                 certificate_sha256='A' * 64)
+        self.profile['crashlytics'] = dict(
+            apps={p: dict(project='firebase-prod', app_id='firebase-' + p, identity=i)
+                  for p, i in [('android', 'com.test.app'), ('ios', 'com.test.ios')]},
+            inspect=command + ['crashes', '{request}'],
+            verify=command + ['crash_verify', '{request}'])
         self.write_profile()
 
     def write_profile(self):
@@ -91,6 +118,68 @@ if action=='upload':
     def calls(self):
         log = self.root / 'calls'
         return log.read_text().splitlines() if log.exists() else []
+
+    def test_missing_crashlytics_adapter_blocks_before_build(self):
+        del self.profile['crashlytics']
+        self.write_profile()
+        result = self.run_release('--prepare')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('build', self.calls())
+
+    def test_active_and_incomplete_crashes_block_build_and_upload(self):
+        for flag in ('OPEN_CRASH', 'INCOMPLETE_CRASH'):
+            with self.subTest(flag=flag):
+                self.env[flag] = '1'
+                result = self.run_release('--prepare')
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertNotIn('build', self.calls())
+                self.assertNotIn('upload', self.calls())
+                self.env.pop(flag)
+
+    def test_reviewed_repair_runs_once_then_rechecks_candidate(self):
+        self.env['OPEN_CRASH'] = '1'
+        self.profile['crashlytics']['repair'] = [sys.executable, 'adapter.py', 'repair', '{request}']
+        self.write_profile()
+        result = self.run_release('--prepare')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls().count('repair'), 1)
+        self.assertEqual(self.calls().count('crashes'), 2)
+        self.assertTrue((self.app / 'fixed.dart').exists())
+        self.assertEqual(self.calls().count('build'), 1)
+
+    def test_new_crash_on_resume_blocks_upload_without_mutating_prepared_source(self):
+        self.profile['crashlytics']['repair'] = [sys.executable, 'adapter.py', 'repair', '{request}']
+        self.write_profile()
+        self.assertEqual(self.run_release('--prepare').returncode, 0)
+        self.env['OPEN_CRASH'] = '1'
+        result = self.run_release('--upload-prepared')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('upload', self.calls())
+        self.assertNotIn('repair', self.calls())
+
+    def test_stale_or_wrong_candidate_evidence_cannot_authorize_publication(self):
+        for flag in ('STALE_CRASH', 'WRONG_CRASH_SOURCE'):
+            with self.subTest(flag=flag):
+                self.env[flag] = '1'
+                self.assertNotEqual(self.run_release('--prepare').returncode, 0)
+                self.assertNotIn('build', self.calls())
+                self.env.pop(flag)
+
+    def test_unverified_repair_stops_after_one_attempt(self):
+        self.env.update(OPEN_CRASH='1', UNFIXABLE_REPAIR='1')
+        self.profile['crashlytics']['repair'] = [sys.executable, 'adapter.py', 'repair', '{request}']
+        self.write_profile()
+        self.assertNotEqual(self.run_release('--prepare').returncode, 0)
+        self.assertEqual(self.calls().count('repair'), 1)
+        self.assertNotIn('build', self.calls())
+
+    def test_new_issue_between_store_uploads_blocks_second_store(self):
+        self.assertEqual(self.run_release('--prepare').returncode, 0)
+        self.env['CRASH_AFTER_PLAY'] = '1'
+        result = self.run_release('--upload-prepared')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(json.loads(Path(self.env['TEST_STATE']).read_text()), {'play': 'accepted'})
+        self.assertEqual(self.calls().count('upload'), 1)
 
     def test_check_is_offline_and_does_not_execute_project_commands(self):
         result = self.run_release('--check')

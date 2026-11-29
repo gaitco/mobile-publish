@@ -2,8 +2,8 @@
 
 Complete [Crashlytics preflight](crashlytics-preflight.md) before preparing and before
 resuming uploads. For a second-patch follow-up, link this store run to the durable
-[rollover record](shorebird.md#second-patch-rollover). These are agent-enforced checks;
-the coordinator does not fetch Firebase issues or count Shorebird patches.
+[rollover record](shorebird.md#second-patch-rollover). The coordinator enforces both through the required reviewed
+[Crashlytics and OTA adapters](runtime-gates.md). Missing/invalid evidence blocks publication.
 
 The runtime/store policy remains `mobile-publish.config.json`. A separate
 `mobile-publish.release.json` references the existing project build, QA and store
@@ -17,7 +17,8 @@ Required fields: `schema_version: 1`, `environment`, `identities` (store → exa
 package/bundle), `build` (ordered argv arrays), `artifacts` (store → exact relative
 file), `qa` (argv), and `stores` (store → `status`, `verify`, `upload` argv arrays
 and `certificate_sha256`). Optional `sdk: {version, command}`, `flavor`, `target`,
-`defines_files` reference existing inputs. An exact FVM/tool-versions pin is read
+`defines_files` reference existing inputs. `crashlytics` is required for publication;
+`ota` is required for executable OTA/rollover. See [adapter contracts](runtime-gates.md). An exact FVM/tool-versions pin is read
 first; conflicting pins block. Existing CI literal/env pins are used when there is
 no closer reviewed SDK pin. The SDK command must report the same frameworkVersion
 through `--version --machine`. No latest/channel/system substitution.
@@ -168,6 +169,6 @@ active concurrency jobs and billing errors before changing YAML; never silently
 raise spending or install a persistent self-hosted runner. Record actual stage
 durations/retry counts before making performance claims.
 
-OTA, review submission, runtime migration and cloud retirement retain their
-dedicated runbooks and explicit authorization boundaries. This coordinator does
-not provide a generic command escape hatch for those operations.
+Production OTA and its bounded second-patch rollover use the [OTA coordinator](runtime-gates.md).
+Review submission, runtime migration and cloud retirement retain their dedicated
+runbooks and explicit authorization boundaries; there is no generic command escape hatch.

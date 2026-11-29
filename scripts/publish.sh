@@ -6,10 +6,10 @@
 #   publish.sh --upload-prepared # upload the exact artifacts inspected after preparation
 #   publish.sh --store play    # one store only  (play | agc | asc)
 #   publish.sh --check         # local readiness only; no build or upload
-#   publish.sh --check-online  # also verify Shorebird app and release role using GET only
+#   publish.sh --check-online  # verify live Crashlytics, store status and Shorebird readiness
 #   publish.sh --acknowledge-usage-warning # only after user approves this operation's usage warning
 #   publish.sh --build         # accepted for compatibility; builds are always clean
-#   publish.sh --store agc --upload-prepared --submit # AppGallery review, only when requested
+#   publish.sh --operation ota_patch --publish-patch # two-platform patch + automatic second-patch store release
 #
 # Everything else is discovered: the app module, the package name, the version, the
 # artifact paths, and selected credentials. Runtime/stores follow project policy.
@@ -153,60 +153,4 @@ if [ "$CHECK" = 1 ]; then
   exit 0
 fi
 
-# One clean operation for all requested artifacts, before building any of them.
-# Reusing arbitrary files in build/ can silently publish another revision/version.
-if [ "$MODE" = prepare ]; then
-  check_readiness || die 'project access is not ready; no build started'
-  SDK_VERSION=$(python3 "$SCRIPT_DIR/sdk_guard.py" "$APP") || die 'project SDK is missing or differs from the existing pin'
-  ( cd "$APP" && flutter clean && flutter pub get ) || die 'clean/dependency resolution failed'
-  if [ "$RUNTIME" = shorebird ]; then
-    platforms=()
-    [ $((DO_PLAY + DO_AGC)) -eq 0 ] || platforms+=(android)
-    [ "$DO_ASC" = 0 ] || platforms+=(ios)
-    platform_list=$(IFS=,; echo "${platforms[*]}")
-    release_args=(release --platforms "$platform_list" --flutter-version "$SDK_VERSION")
-    [ "$DO_AGC" = 0 ] || release_args+=(--artifact apk)
-    log 'building with Shorebird and registering the new store-release baseline; no store upload or OTA patch'
-    ( cd "$APP" && shorebird "${release_args[@]}" ) || die 'Shorebird release failed; inspect any partially registered baseline before retrying'
-  fi
-fi
-
-# ---------------------------------------------------------------- build what's needed
-
-build_artifact() { # <artifact> <flutter build target>
-  if [ "$MODE" = prepare ] && [ "$RUNTIME" = flutter ]; then
-    log "building $2"
-    ( cd "$APP" && flutter build "$2" --release ) || die "$2 build failed"
-  fi
-  [ -f "$1" ] || die "$2 did not produce the expected artifact"
-}
-
-[ "$DO_PLAY" = 1 ] && build_artifact "$AAB" appbundle
-[ "$DO_AGC"  = 1 ] && build_artifact "$APK" apk
-
-IPA=""
-if [ "$DO_ASC" = 1 ]; then
-  if [ "$MODE" = prepare ] && [ "$RUNTIME" = flutter ]; then
-    log "building ipa (needs a valid signing setup in Xcode)"
-    ( cd "$APP" && flutter build ipa --release ) || die "ipa build failed"
-  fi
-  shopt -s nullglob
-  ipas=("$IPA_DIR"/*.ipa)
-  [ "${#ipas[@]}" -eq 1 ] || die 'expected exactly one newly built IPA'
-  IPA="${ipas[0]}"
-  [ -n "$IPA" ] || die "no .ipa produced in $IPA_DIR"
-fi
-
-artifacts=()
-[ "$DO_PLAY" = 0 ] || artifacts+=("$AAB")
-[ "$DO_AGC" = 0 ] || artifacts+=("$APK")
-[ "$DO_ASC" = 0 ] || artifacts+=("$IPA")
-[ "$RUNTIME" != shorebird ] || artifacts+=("$APP/shorebird.yaml")
-[ ! -f "$APP/mobile-publish.config.json" ] || artifacts+=("$APP/mobile-publish.config.json")
-MANIFEST="$APP/build/mobile-publish.json"
-IDENTITY="$PACKAGE|$BUNDLE|$VERSION|$DO_PLAY|$DO_AGC|$DO_ASC|$TRACK|$RUNTIME"
-if [ "$MODE" = prepare ]; then
-  python3 "$(dirname "$0")/prepared_release.py" record "$MANIFEST" "$IDENTITY" "${artifacts[@]}" || die 'could not record prepared artifacts'
-  log 'prepared only; no store upload or OTA patch performed. Inspect signatures, versions and runtime behavior, then use --upload-prepared with the same store/track.'
-  exit 0
-fi
+die 'publication requires a reviewed mobile-publish.release.json with live Crashlytics adapters; legacy builds are disabled'

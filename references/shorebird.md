@@ -116,6 +116,11 @@ run the required builds locally or report that publication is blocked.
 
 ## Second-patch rollover
 
+The executable `--operation ota_patch --publish-patch` coordinator enforces this
+lifecycle; configure [reviewed adapters and recovery](runtime-gates.md) before use.
+Use that coordinator for production mutations; the raw CLI commands above explain the
+underlying checks and belong inside the reviewed adapters.
+
 Owner policy (2026-11-29): after publishing the second patch for an existing baseline,
 immediately build and upload a new store release for **both Android and iOS**. This is
 standing authorization for those store uploads in a mobile publishing task, not for

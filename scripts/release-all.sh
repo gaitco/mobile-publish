@@ -1,43 +1,20 @@
 #!/usr/bin/env bash
-#
-# Batch AppGallery uploads: one line per app in apps.tsv, tab-separated,
-# '#' comments ignored:
-#
-#   <name>	<package-name>	<path-to-apk>
-#
-# agc.py resolves the appId from the package name, so nothing else is needed.
-# Credentials: ~/.config/agc/service-account.json (or $AGC_KEY_FILE).
-#
-# Uploads only — never submits for review. Submit per app deliberately with
-# `agc.py submit` once you have looked at the draft.
-#
-set -uo pipefail   # deliberately no -e: one bad app must not abort the rest
-
-cd "$(dirname "$0")"
-MANIFEST="${1:-apps.tsv}"
-[ -f "$MANIFEST" ] || { echo "no manifest: $MANIFEST" >&2; exit 1; }
-
-ok=() failed=()
-
-while IFS=$'\t' read -r name package apk; do
+# Guarded batch store publication: TSV columns are <name> <absolute-app-module>.
+# Old arbitrary APK manifests cannot prove Crashlytics/source/signing evidence.
+set -uo pipefail
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+MANIFEST="${1:-$SCRIPT_DIR/apps.tsv}"
+[ -f "$MANIFEST" ] || { echo 'missing reviewed app-module manifest' >&2; exit 1; }
+failed=0
+while IFS=$'\t' read -r name app extra; do
   case "${name:-}" in ''|\#*) continue ;; esac
-  echo "───────── $name ─────────"
-
-  if [ ! -f "${apk:-}" ]; then
-    echo "  skipped: build not found at ${apk:-<empty>}" >&2
-    failed+=("$name (no build)")
+  if [ -n "${extra:-}" ] || [[ "${app:-}" != /* ]] || [ ! -f "$app/mobile-publish.release.json" ]; then
+    echo 'batch entry needs an absolute app module with a reviewed release profile' >&2
+    failed=1
     continue
   fi
-
-  # Continue on failure: these are independent app releases, so one stale build
-  # or unlisted app should not block the others. The summary below is the report.
-  if AGC_PACKAGE="$package" python3 ./agc.py upload "$apk"; then
-    ok+=("$name")
-  else
-    failed+=("$name (upload failed)")
+  if ! (cd "$app" && bash "$SCRIPT_DIR/publish.sh" --prepare && bash "$SCRIPT_DIR/publish.sh" --upload-prepared); then
+    failed=1
   fi
 done < "$MANIFEST"
-
-echo
-echo "succeeded: ${#ok[@]}   failed: ${#failed[@]}"
-[ ${#failed[@]} -eq 0 ] || { printf '  - %s\n' "${failed[@]}"; exit 1; }
+exit "$failed"
