@@ -43,6 +43,8 @@ Review changed identities rather than overwriting an existing binding automatica
 
 The bridge uses the already installed Firebase CLI's authentication in memory.
 No credential is stored in an app, command argument, sidecar or exported evidence.
+Use a logged-in project account when available, otherwise the operator's existing global
+CLI session; never copy another developer's credentials or override a real denied account.
 Avoid `firebase login:list --json` for inventories: the CLI returns account tokens;
 inspect only account metadata in memory. Never log the raw account object.
 
@@ -97,7 +99,8 @@ SDK, executes the referenced regression tests, then rechecks hashes. Changed iss
 samples, modified code, missing tests or SDK mismatches make the issue unresolved.
 
 The ledger also needs an `instrumentation` record whose real regression tests exercise
-the production bootstrap/shared reporter: Firebase initialization, production collection,
+the production bootstrap/shared reporter: the exact bound platform project/app identities,
+Firebase initialization, production collection,
 FlutterError and asynchronous error handlers. A package dependency or historical app
 activity alone is not candidate instrumentation proof. All verifiers must return
 `candidate_instrumentation_verified: true` only after such checks.

@@ -14,10 +14,10 @@
 - [x] Add real source/test hash and pinned-SDK regression verification, including mandatory candidate instrumentation proof and scoped one-attempt Codex repair.
 - [x] Run independent review; reproduce and fix unsafe temp symlinks, lost incomplete observations, false symbolication and dependency-only instrumentation proof.
 - [x] Install bindings for inventoried apps, preserving missing/ambiguous mappings as explicit blockers and recording real cloud failures rather than green placeholders.
-- [x] Fixture suite: 148 tests, OK, 3 skipped (real Dart/process integration needs its existing SDK test flag).
+- [x] Fixture suite: 149 tests, OK, 3 skipped (real Dart/process integration needs its existing SDK test flag).
 - [x] Python/JS/Shell syntax, skill validation and whitespace checks passed.
-- Deliver verified main and record per-repository outcomes in the private operational report.
-- Live recheck is currently blocked because the operator CLI session became unavailable after earlier successful queries. Secure localhost sign-in was requested without copying auth codes/tokens into chat. This does not block tool/config delivery.
+- [x] Delivered shared tooling and per-repository binding changes to verified main where authorized access permits; recorded all per-app outcomes privately.
+- [x] Restored the operator CLI session through explicitly authorized Chrome sign-in. Rechecked all 55 local apps: 19 Firebase identity pairs verified, 13 successful both-platform Crashlytics queries; no candidate passed all publication gates. Remaining access/identity/history/regression blockers are recorded explicitly.
 
 ## Evidence and boundaries
 

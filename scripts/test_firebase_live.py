@@ -13,7 +13,7 @@ const frames=[{library:'libc.so',symbol:'abort',owner:'SYSTEM'},
  {library:'app.so',file:'lib/main.dart',symbol:mode==='resolved'?'App.start':'0x7fff',owner:'DEVELOPER',blamed:true}];
 const event={issue:{id:'issue-1'},blameFrame:frames[1],exceptions:[{type:'StateError',exceptionMessage:'secret-pii-do-not-export',frames}],customKeys:{password:'secret-pii-do-not-export'}};
 const modules={
- 'auth':{getProjectDefaultAccount:()=>({})},'requireAuth':{requireAuth:async()=>{}},
+ 'auth':{getProjectDefaultAccount:()=>mode==='account_fallback'?undefined:{},getGlobalDefaultAccount:()=>({user:{email:'operator@example.invalid'}})},'requireAuth':{requireAuth:async options=>{if(mode==='account_fallback'&&!options.user)throw new Error('missing_user')}},
  'management/apps':{AppPlatform:{IOS:'IOS',ANDROID:'ANDROID'},listFirebaseApps:async()=>[{appId:input.app_id}],
  getAppConfig:async()=>({configFileContents:Buffer.from(JSON.stringify({project_info:{project_id:input.project},client:[{client_info:{mobilesdk_app_id:input.app_id,android_client_info:{package_name:input.identity}}}]})).toString('base64')})},
  'api':{resourceManagerOrigin:()=>''},'apiv2':{Client:class {async get(){return {body:{createTime:new Date(Date.now()-86400000).toISOString()}}}}},
@@ -45,6 +45,11 @@ class FirebaseLiveTests(unittest.TestCase):
         result=self.query('resolved')
         self.assertFalse(result['data']['missing_symbols'])
         self.assertNotIn('secret-pii',json.dumps(result))
+        self.assertEqual(result['data']['identity']['identity'],'com.test.app')
+
+    def test_missing_project_login_uses_existing_authorized_operator_session(self):
+        result=self.query('account_fallback')
+        self.assertEqual(result['status'],0)
         self.assertEqual(result['data']['identity']['identity'],'com.test.app')
 
     def test_report_count_mismatch_is_incomplete(self):

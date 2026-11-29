@@ -20,7 +20,7 @@ async function main() {
   const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'))).version;
   if (!/^15\./.test(version)) throw new Error('unsupported_cli');
   const load = name => require(path.join(root, 'lib', name));
-  const account = load('auth').getProjectDefaultAccount(process.cwd());
+  const account = load('auth').getProjectDefaultAccount(process.cwd()) || load('auth').getGlobalDefaultAccount();
   await load('requireAuth').requireAuth({...account, nonInteractive: true, project: input.project});
   const apps = load('management/apps');
   const platform = input.platform === 'ios' ? apps.AppPlatform.IOS : apps.AppPlatform.ANDROID;
